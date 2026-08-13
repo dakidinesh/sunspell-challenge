@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  clerkId   String?  @unique
+  email     String   @unique
+  name      String
+  plan      String   @default("pro")
+  createdAt DateTime @default(now())
+  projects  Project[]
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  coverGradient String  @default("from-violet-600 to-indigo-500")
+  storageUsedGb Float   @default(0)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  episodes    Episode[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Episode {
+  id                   String    @id @default(cuid())
+  projectId            String
+  project              Project   @relation(fields: [projectId], references: [id])
+  title                String
+  description          String?
+  status               String    @default("uploading")
+  mediaType            String    @default("video")
+  durationSeconds      Int       @default(0)
+  mediaUrl             String?
+  thumbnailGradient    String    @default("from-violet-500 to-blue-600")
+  downloads            Int       @default(0)
+  fileName             String?
+  summaryJson          String?
+  transcript           String?   @db.Text
+  chaptersJson         String?   @db.Text
+  publishedAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  segmentsJson         String?   @db.Text
+  youtubeVideoId       String?
+  youtubeUrl           String?
+  youtubePrivacy       String?
+  youtubeUploadStatus  String    @default("idle")
+  youtubeUploadError   String?
+  youtubeUploadedAt    DateTime?
+  aiAssets             AiAsset[]
+  strategistReports    StrategistReport[]
+  publishingJobs       PublishingJob[]
+  clips                Clip[]
+  thumbnailConcepts    ThumbnailConcept[]
+}
+
+model Clip {
+  id                   String    @id @default(cuid())
+  episodeId            String
+  episode              Episode   @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  title                String
+  startTime            Float
+  endTime              Float
+  duration             Float
+  viralityScore        Float
+  retentionScore       Float
+  hook                 String    @db.Text
+  reason               String    @db.Text
+  emotion              String
+  topic                String
+  hashtags             String    @db.Text
+  youtubeTitle         String
+  description          String    @db.Text
+  bestQuote            String    @db.Text
+  exportedVideoUrl     String?
+  exportStatus         String    @default("idle")
+  exportError          String?
+  youtubeVideoId       String?
+  youtubeUrl           String?
+  youtubePrivacy       String?
+  youtubeUploadStatus  String    @default("idle")
+  youtubeUploadError   String?
+  youtubeUploadedAt    DateTime?
+  createdAt            DateTime  @default(now())
+  thumbnailConcepts    ThumbnailConcept[]
+
+  @@index([episodeId])
+}
+
+model YouTubeConnection {
+  id           String   @id @default("workspace")
+  accessToken  String   @db.Text
+  refreshToken String?  @db.Text
+  expiryDate   DateTime?
+  updatedAt    DateTime @updatedAt
+}
+
+model AiAsset {
+  id        String   @id @default(cuid())
+  episodeId String
+  episode   Episode  @relation(fields: [episodeId], references: [id])
+  type      String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+}
+
+model StrategistReport {
+  id        String   @id @default(cuid())
+  episodeId String
+  episode   Episode  @relation(fields: [episodeId], references: [id])
+  payload   String   @db.Text
+  createdAt DateTime @default(now())
+}
+
+model PublishingJob {
+  id          String   @id @default(cuid())
+  episodeId   String
+  episode     Episode  @relation(fields: [episodeId], references: [id])
+  platform    String
+  status      String   @default("queued")
+  scheduledAt DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model AnalyticsSnapshot {
+  id             String   @id @default(cuid())
+  date           DateTime
+  downloads      Int
+  watchTimeHours Float
+  ctr            Float
+  projectId      String?
+}
+
+enum ThumbnailSourceType {
+  episode
+  clip
+}
+
+model ThumbnailConcept {
+  id                String              @id @default(cuid())
+  sourceType        ThumbnailSourceType
+  episodeId         String?
+  clipId            String?
+  conceptTitle      String
+  thumbnailText     String
+  visualDescription String              @db.Text
+  emotion           String
+  facialExpression  String
+  backgroundIdea    String              @db.Text
+  colorPalette      String
+  whyItWorks        String              @db.Text
+  ctrPrediction     Int
+  targetAudience    String
+  createdAt         DateTime            @default(now())
+  images            ThumbnailImage[]
+  episode           Episode?            @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  clip              Clip?               @relation(fields: [clipId], references: [id], onDelete: Cascade)
+
+  @@index([episodeId])
+  @@index([clipId])
+  @@index([sourceType, episodeId])
+  @@index([sourceType, clipId])
+}
+
+model ThumbnailImage {
+  id        String           @id @default(cuid())
+  conceptId String
+  concept   ThumbnailConcept @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  imageUrl  String
+  prompt    String           @db.Text
+  favorite  Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([conceptId])
+}
+
+model YouTubeComment {
+  id                String   @id @default(cuid())
+  youtubeCommentId  String   @unique
+  youtubeVideoId    String
+  authorName        String
+  authorChannelId   String?
+  text              String   @db.Text
+  likeCount         Int      @default(0)
+  replyCount        Int      @default(0)
+  publishedAt       DateTime
+  updatedAtYt       DateTime?
+  parentCommentId   String?
+  isChannelOwner    Boolean  @default(false)
+  category          String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([youtubeVideoId])
+  @@index([youtubeVideoId, category])
+}
+
+model AudienceInsight {
+  id                   String   @id @default(cuid())
+  youtubeVideoId       String   @unique
+  summary              String   @db.Text
+  positivePercentage   Int
+  neutralPercentage    Int
+  negativePercentage   Int
+  mostLoved            String   @db.Text
+  complaints           String   @db.Text
+  questions            String   @db.Text
+  featureRequests      String   @db.Text
+  recommendations      String   @db.Text
+  topComments          String   @db.Text
+  generatedAt          DateTime @default(now())
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
